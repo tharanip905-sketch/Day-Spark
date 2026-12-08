@@ -9,7 +9,7 @@ router.post(
   '/register',
   [
     body('fullName').trim().isLength({ min: 2 }).withMessage('Full name must be at least 2 characters.'),
-    body('email').isEmail().withMessage('Please provide a valid email address.'),
+    body('email').trim().isEmail().withMessage('Please provide a valid email address.'),
     body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters.'),
     body('confirmPassword').custom((value, { req }) => {
       if (value !== req.body.password) {
@@ -24,7 +24,7 @@ router.post(
 router.post(
   '/login',
   [
-    body('email').isEmail().withMessage('Please provide a valid email address.'),
+    body('email').trim().isEmail().withMessage('Please provide a valid email address.'),
     body('password').notEmpty().withMessage('Password is required.'),
   ],
   authController.login
@@ -32,14 +32,14 @@ router.post(
 
 router.post(
   '/forgot-password',
-  [body('email').isEmail().withMessage('Please provide a valid email address.')],
+  [body('email').trim().isEmail().withMessage('Please provide a valid email address.')],
   authController.forgotPassword
 );
 
 router.post(
   '/reset-password',
   [
-    body('email').isEmail().withMessage('Please provide a valid email address.'),
+    body('email').trim().isEmail().withMessage('Please provide a valid email address.'),
     body('code').trim().notEmpty().withMessage('Reset code is required.'),
     body('newPassword')
       .isLength({ min: 6 })

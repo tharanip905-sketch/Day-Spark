@@ -21,6 +21,12 @@ function errorHandler(err, req, res, _next) {
     message = details[0] || 'Validation failed';
   }
 
+  if (statusCode >= 500) {
+    console.error(`[API Error] ${req.method} ${req.originalUrl} -> ${statusCode}:`, err.name, message);
+  } else if (statusCode !== 404) {
+    console.warn(`[API Warning] ${req.method} ${req.originalUrl} -> ${statusCode}:`, message);
+  }
+
   res.status(statusCode).json({
     message,
     ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),

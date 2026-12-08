@@ -42,6 +42,23 @@ describe('TaskFlow Backend API', () => {
     assert.equal(unauthApiRes.status, 401);
   });
 
+  it('CORS allows Vercel production/preview origins and handles preflight OPTIONS', async () => {
+    const vercelOrigin = 'https://day-spark.vercel.app';
+    const preflight = await request(app)
+      .options('/api/auth/register')
+      .set('Origin', vercelOrigin)
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'Content-Type,Authorization');
+    assert.equal(preflight.status, 204);
+    assert.equal(preflight.headers['access-control-allow-origin'], vercelOrigin);
+    assert.equal(preflight.headers['access-control-allow-credentials'], 'true');
+
+    const previewOrigin = 'https://day-spark-git-main-tharanip905.vercel.app';
+    const healthCors = await request(app).get('/api/health').set('Origin', previewOrigin);
+    assert.equal(healthCors.status, 200);
+    assert.equal(healthCors.headers['access-control-allow-origin'], previewOrigin);
+  });
+
   it('POST /api/auth/register creates user, hashes password, and seeds starter tasks', async () => {
     const res = await request(app).post('/api/auth/register').send({
       fullName: 'Nova Vance',
@@ -55,6 +72,14 @@ describe('TaskFlow Backend API', () => {
     assert.equal(res.body.user.email, 'nova@taskflow.io');
     assert.equal(res.body.user.password, undefined);
     authToken = res.body.token;
+
+    const duplicate = await request(app).post('/api/auth/register').send({
+      fullName: 'Nova Vance Duplicate',
+      email: 'NOVA@taskflow.io',
+      password: 'Password123',
+      confirmPassword: 'Password123',
+    });
+    assert.equal(duplicate.status, 409);
   });
 
   it('POST /api/auth/register rejects mismatched passwords', async () => {
@@ -67,7 +92,13 @@ describe('TaskFlow Backend API', () => {
     assert.equal(res.status, 400);
   });
 
-  it('POST /api/auth/login authenticates user with rememberMe', async () => {
+  it('POST /api/auth/login authenticates user with rememberMe and rejects bad password', async () => {
+    const badLogin = await request(app).post('/api/auth/login').send({
+      email: 'nova@taskflow.io',
+      password: 'WrongPassword',
+    });
+    assert.equal(badLogin.status, 401);
+
     const res = await request(app).post('/api/auth/login').send({
       email: 'nova@taskflow.io',
       password: 'Password123',
@@ -77,11 +108,25 @@ describe('TaskFlow Backend API', () => {
     assert.ok(res.body.token);
     assert.equal(res.body.rememberMe, true);
     authToken = res.body.token;
+
+    const meRes = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${authToken}`);
+    assert.equal(meRes.status, 200);
+    assert.equal(meRes.body.user.email, 'nova@taskflow.io');
   });
 
-  it('Protected routes reject unauthenticated requests', async () => {
+  it('Protected routes reject unauthenticated or logged-out requests', async () => {
     const res = await request(app).get('/api/tasks');
     assert.equal(res.status, 401);
+
+    const meNoAuth = await request(app).get('/api/auth/me');
+    assert.equal(meNoAuth.status, 401);
+
+    const badToken = await request(app)
+      .get('/api/tasks')
+      .set('Authorization', 'Bearer invalid.jwt.token');
+    assert.equal(badToken.status, 401);
   });
 
   it('POST /api/auth/forgot-password & reset-password flow works', async () => {

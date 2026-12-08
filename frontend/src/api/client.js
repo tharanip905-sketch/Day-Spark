@@ -1,6 +1,37 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
+const PRODUCTION_BACKEND_API_URL = 'https://day-spark-1.onrender.com/api';
+
+function normalizeApiUrl(rawUrl) {
+  const trimmed = rawUrl.trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed) && !/\/api$/i.test(trimmed)) {
+    return `${trimmed}/api`;
+  }
+  return trimmed;
+}
+
+export function resolveApiBaseUrl() {
+  const envUrl = import.meta.env.VITE_API_URL;
+  if (typeof envUrl === 'string' && envUrl.trim()) {
+    return normalizeApiUrl(envUrl);
+  }
+
+  if (import.meta.env.DEV) {
+    return '/api';
+  }
+
+  if (
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+  ) {
+    return '/api';
+  }
+
+  return PRODUCTION_BACKEND_API_URL;
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 const api = axios.create({
   baseURL: API_BASE_URL,

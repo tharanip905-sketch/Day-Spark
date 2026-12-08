@@ -30,7 +30,7 @@ async function connectDB() {
     await mongoose.connect(mongoUri, {
       serverSelectionTimeoutMS: 10000,
     });
-    console.log(`MongoDB connected: ${mongoose.connection.host}`);
+    console.log(`MongoDB connected: ${mongoose.connection.host} (db: ${mongoose.connection.name})`);
     return { mode: 'mongodb' };
   } catch (error) {
     const errorType = error.name ? ` (${error.name})` : '';

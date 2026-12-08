@@ -2,10 +2,11 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { validationResult } = require('express-validator');
 const User = require('../models/User');
+const { getJwtSecret } = require('../config/jwt');
 const { seedSampleTasksForUser } = require('../seed/seedData');
 
 function generateToken(userId, rememberMe = false) {
-  const secret = process.env.JWT_SECRET || 'taskflow_dev_secret_key';
+  const secret = getJwtSecret();
   const expiresIn = rememberMe
     ? process.env.JWT_REMEMBER_EXPIRES_IN || '30d'
     : process.env.JWT_EXPIRES_IN || '7d';
@@ -34,6 +35,7 @@ exports.register = async (req, res, next) => {
 
     const existingUser = await User.findOne({ email: normalizedEmail });
     if (existingUser) {
+      console.warn('[auth/register] Duplicate email registration blocked', { email: normalizedEmail });
       return res.status(409).json({ message: 'An account with this email already exists.' });
     }
 
@@ -43,16 +45,22 @@ exports.register = async (req, res, next) => {
       password,
     });
 
-    // Populate starter tasks so the new user's dashboard, calendar, and analytics are immediately populated
-    await seedSampleTasksForUser(user._id);
+    // Populate starter tasks without failing registration if starter seeding encounters a transient issue
+    try {
+      await seedSampleTasksForUser(user._id);
+    } catch (seedErr) {
+      console.error('[auth/register] Starter seed failed:', seedErr.message);
+    }
 
     const token = generateToken(user._id, false);
+    console.info('[auth/register] User created', { userId: String(user._id) });
     res.status(201).json({
       message: 'Account created successfully.',
       token,
       user: user.toSafeJSON(),
     });
   } catch (err) {
+    console.error('[auth/register] Unexpected error:', err.name, err.message);
     next(err);
   }
 };
@@ -62,13 +70,19 @@ exports.login = async (req, res, next) => {
     if (!handleValidation(req, res)) return;
 
     const { email, password, rememberMe = false } = req.body;
-    const user = await User.findOne({ email: email.toLowerCase().trim() }).select('+password');
+    const normalizedEmail = email.toLowerCase().trim();
+    const user = await User.findOne({ email: normalizedEmail }).select('+password');
 
     if (!user || !(await user.comparePassword(password))) {
+      console.warn('[auth/login] Authentication failed', {
+        email: normalizedEmail,
+        reason: !user ? 'user_not_found' : 'password_mismatch',
+      });
       return res.status(401).json({ message: 'Invalid email or password.' });
     }
 
     const token = generateToken(user._id, Boolean(rememberMe));
+    console.info('[auth/login] User authenticated', { userId: String(user._id) });
     res.json({
       message: 'Logged in successfully.',
       token,
@@ -76,6 +90,7 @@ exports.login = async (req, res, next) => {
       user: user.toSafeJSON(),
     });
   } catch (err) {
+    console.error('[auth/login] Unexpected error:', err.name, err.message);
     next(err);
   }
 };

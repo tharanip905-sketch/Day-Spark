@@ -27,6 +27,21 @@ describe('TaskFlow Backend API', () => {
     assert.equal(res.body.status, 'ok');
   });
 
+  it('GET / and SPA routes serve frontend app without hijacking /api', async () => {
+    const rootRes = await request(app).get('/');
+    assert.equal(rootRes.status, 200);
+    assert.ok(
+      rootRes.headers['content-type'].includes('text/html') || rootRes.body.status === 'ok'
+    );
+
+    const spaRes = await request(app).get('/dashboard');
+    assert.equal(spaRes.status, 200);
+    assert.match(spaRes.headers['content-type'], /text\/html/);
+
+    const unauthApiRes = await request(app).get('/api/nonexistent-route');
+    assert.equal(unauthApiRes.status, 401);
+  });
+
   it('POST /api/auth/register creates user, hashes password, and seeds starter tasks', async () => {
     const res = await request(app).post('/api/auth/register').send({
       fullName: 'Nova Vance',
@@ -195,5 +210,11 @@ describe('TaskFlow Backend API', () => {
       .delete(`/api/tasks/${createdTaskId}`)
       .set('Authorization', `Bearer ${authToken}`);
     assert.equal(deleteRes.status, 200);
+
+    const missingApiRes = await request(app)
+      .get('/api/nonexistent-route')
+      .set('Authorization', `Bearer ${authToken}`);
+    assert.equal(missingApiRes.status, 404);
+    assert.match(missingApiRes.body.message, /Route not found: \/api\/nonexistent-route/);
   });
 });

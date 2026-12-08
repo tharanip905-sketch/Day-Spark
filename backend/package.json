@@ -3,9 +3,14 @@
   "version": "1.0.0",
   "description": "TaskFlow REST API with Express and MongoDB",
   "main": "src/server.js",
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
+    "build": "npm --prefix ../frontend install --include=dev && npm --prefix ../frontend run build",
+    "postinstall": "node -e \"const fs=require('fs'),{execSync}=require('child_process');if(process.env.RENDER==='true'&&fs.existsSync('../frontend/package.json')&&!fs.existsSync('../frontend/dist/index.html')){execSync('npm --prefix ../frontend install --include=dev && npm --prefix ../frontend run build',{stdio:'inherit'});}\"",
     "seed": "node src/seed/seedData.js",
     "test": "node --test tests/api.test.js"
   },

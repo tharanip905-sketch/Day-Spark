@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 
 async function connectDB() {
-  const mongoUri = process.env.MONGO_URI;
+  const mongoUri = typeof process.env.MONGO_URI === 'string' ? process.env.MONGO_URI.trim() : '';
   if (!mongoUri) {
     throw new Error('MONGO_URI is required. Set it to your MongoDB Atlas connection string.');
   }
